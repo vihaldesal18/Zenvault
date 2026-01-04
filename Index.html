@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'dart:html' as html;
+import 'dart:ui_web' as ui;
+import 'dart:async';
+
+void main() => runApp(const MaterialApp(debugShowCheckedModeBanner: false, home: ZenVault()));
+
+class ZenVault extends StatefulWidget {
+  const ZenVault({super.key});
+  @override
+  State<ZenVault> createState() => _ZenVaultState();
+}
+
+class _ZenVaultState extends State<ZenVault> {
+  final TextEditingController _controller = TextEditingController();
+  bool _isVisualizing = false;
+  int _secondsRemaining = 10;
+  Timer? _timer;
+  List<String> _journalEntries = [];
+  String _currentQuote = "";
+
+  @override
+  void initState() {
+    super.initState();
+    // THE ULTIMATE IPHONE WORKAROUND: Creating a native HTML element
+    // ignore: undefined_prefixed_name
+    ui.platformViewRegistry.registerViewFactory(
+      'video-view',
+      (int viewId) {
+        final video = html.VideoElement()
+          ..src = 'https://assets.mixkit.co/videos/preview/mixkit-stars-in-the-night-sky-11641-large.mp4'
+          ..autoplay = true
+          ..loop = true
+          ..muted = true
+          ..setAttribute('playsinline', 'true')
+          ..setAttribute('webkit-playsinline', 'true') // Specific for older iOS
+          ..style.width = '100%'
+          ..style.height = '100%'
+          ..style.objectFit = 'cover';
+        return video;
+      },
+    );
+  }
+
+  void _generateQuote(String wish) {
+    String input = wish.toLowerCase();
+    if (input.contains('money')) {
+      _currentQuote = "Abundance flows to me naturally.";
+    } else if (input.contains('health')) {
+      _currentQuote = "My body is strong and healing.";
+    } else {
+      _currentQuote = "The universe conspires for my good.";
+    }
+  }
+
+  void _startMeditation() {
+    if (_controller.text.isEmpty) return;
+    _generateQuote(_controller.text);
+    setState(() {
+      _journalEntries.insert(0, _controller.text); 
+      _isVisualizing = true;
+      _secondsRemaining = 10; 
+    });
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_secondsRemaining > 0) {
+        setState(() => _secondsRemaining--);
+      } else {
+        _timer?.cancel();
+        setState(() => _isVisualizing = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          // This layer holds the actual video
+          if (_isVisualizing) 
+            const Positioned.fill(child: HtmlElementView(viewType: 'video-view')),
+          
+          // This layer makes the video darker so you can read the quote
+          if (_isVisualizing) 
+            Container(color: Colors.black.withOpacity(0.6)),
+          
+          Center(child: _isVisualizing ? _buildVision() : _buildInput()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVision() {
+    return Padding(
+      padding: const EdgeInsets.all(30.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text("✨ $_currentQuote", textAlign: TextAlign.center, style: const TextStyle(color: Colors.amber, fontSize: 18, fontStyle: FontStyle.italic)),
+          const SizedBox(height: 40),
+          Text(_journalEntries.first.toUpperCase(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 30),
+          Text("$_secondsRemaining", style: const TextStyle(color: Colors.white24, fontSize: 20)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInput() {
+    return Padding(
+      padding: const EdgeInsets.all(25.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text("ZEN VAULT", style: TextStyle(color: Colors.white, letterSpacing: 5, fontSize: 22)),
+          const SizedBox(height: 30),
+          TextField(controller: _controller, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(hintText: "Enter wish", hintStyle: TextStyle(color: Colors.white24))),
+          const SizedBox(height: 20),
+          ElevatedButton(onPressed: _startMeditation, child: const Text("MANIFEST")),
+          const SizedBox(height: 20),
+          const Text("TODAY'S LOG:", style: TextStyle(color: Colors.white30, fontSize: 10)),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _journalEntries.length,
+              itemBuilder: (c, i) => ListTile(title: Text(_journalEntries[i], style: const TextStyle(color: Colors.white70))),
+            ),
+          )
+        ],
+      ),
+    );
+  }
+}
